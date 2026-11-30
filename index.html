@@ -713,7 +713,8 @@
           <textarea
             name="details"
             rows="3"
-            placeholder="Origin, destination, cargo details..."
+            required
+            placeholder="Origin, destination, cargo weight/dimensions, timeline..."
           ></textarea>
         </label>
 
@@ -721,8 +722,10 @@
           Send Request →
         </button>
 
+        <p class="quote-error" id="quote-error" aria-live="polite"></p>
+
         <small class="form-note">
-          Demo form — connect to your backend to receive submissions.
+          All fields including shipment details are required.
         </small>
 
       </form>
@@ -773,56 +776,131 @@
   <!-- CLIENT PORTAL MODAL -->
   <div class="modal" id="portal-modal" aria-hidden="true">
 
-    <div class="modal-card">
+    <div class="modal-card" id="portal-modal-card">
 
       <button class="modal-close" aria-label="Close">
         ×
       </button>
 
-      <h2>Client Portal</h2>
+      <!-- Auth View -->
+      <div id="portal-auth-view">
+        <h2>Client Portal</h2>
 
-      <p>
-        Sign in to view your shipments, documents, invoices,
-        and saved quote requests.
-      </p>
+        <p>
+          Sign in or create an account to view your submitted quote requests,
+          linked shipments, and live delivery status.
+        </p>
 
-      <form id="portal-form">
+        <div class="portal-tabs" role="tablist">
+          <button type="button" class="portal-tab active" data-portal-tab="login">Sign In</button>
+          <button type="button" class="portal-tab" data-portal-tab="register">Create Account</button>
+        </div>
 
-        <label>
-          Email Address
+        <form id="portal-form">
+          <label>
+            Email Address
+            <input
+              required
+              type="email"
+              name="email"
+              placeholder="name@company.com"
+            >
+          </label>
 
+          <label>
+            Password
+            <input
+              required
+              type="password"
+              name="password"
+              placeholder="Password"
+              minlength="6"
+            >
+          </label>
+
+          <button class="btn btn-green" type="submit">
+            Sign In →
+          </button>
+
+          <p class="portal-result" aria-live="polite"></p>
+        </form>
+
+        <form id="portal-register-form" style="display: none;">
+          <label>
+            Full Name
+            <input
+              required
+              type="text"
+              name="name"
+              placeholder="Your full name"
+            >
+          </label>
+
+          <label>
+            Company Name (Optional)
+            <input
+              type="text"
+              name="company"
+              placeholder="Company or business name"
+            >
+          </label>
+
+          <label>
+            Email Address
+            <input
+              required
+              type="email"
+              name="email"
+              placeholder="name@company.com"
+            >
+          </label>
+
+          <label>
+            Password (min 6 characters)
+            <input
+              required
+              type="password"
+              name="password"
+              placeholder="Create a password"
+              minlength="6"
+            >
+          </label>
+
+          <button class="btn btn-green" type="submit">
+            Create Account →
+          </button>
+
+          <p class="portal-register-result" aria-live="polite"></p>
+        </form>
+      </div>
+
+      <!-- Authenticated Client Workspace View -->
+      <div id="portal-dashboard-view" style="display: none;">
+        <div class="portal-header">
+          <div>
+            <h2 id="portal-client-name">Client Portal</h2>
+            <p class="portal-client-meta" id="portal-client-email"></p>
+          </div>
+          <button type="button" class="portal-signout-btn" id="portal-signout-btn">Sign Out</button>
+        </div>
+
+        <form id="portal-track-form" class="portal-track-form">
           <input
+            type="text"
+            id="portal-track-input"
+            placeholder="Enter tracking number (e.g. GT12345678)"
             required
-            type="email"
-            name="email"
-            placeholder="name@company.com"
           >
-        </label>
+          <button type="submit" class="btn btn-green">Track Shipment</button>
+        </form>
+        <p class="portal-track-msg" id="portal-track-msg" aria-live="polite"></p>
+        <div id="portal-track-result" class="portal-track-result" style="display: none;"></div>
 
-        <label>
-          Password
-
-          <input
-            required
-            type="password"
-            name="password"
-            placeholder="Password"
-            minlength="6"
-          >
-        </label>
-
-        <button class="btn btn-green" type="submit">
-          Sign In →
-        </button>
-
-        <p class="portal-result" aria-live="polite"></p>
-
-        <small class="form-note">
-          Demo portal: authentication and shipment records need
-          a secure backend.
-        </small>
-
-      </form>
+        <div class="portal-section">
+          <h3>My Quote Requests</h3>
+          <div id="portal-quotes-list" class="portal-list"></div>
+        </div>
+      </div>
 
     </div>
   </div>

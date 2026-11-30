@@ -160,6 +160,8 @@
                 Sign In
             </button>
 
+            <p id="login-error" style="margin-top: 14px; color: #dc2626; font-size: 13px; text-align: center; min-height: 18px;" aria-live="polite"></p>
+
         </form>
 
         <a href="../index.html" class="back-link">
@@ -173,13 +175,15 @@ document.getElementById("admin-login-form").addEventListener("submit", async fun
 
     const email = document.getElementById("email").value;
     const password = document.getElementById("password").value;
+    const errorEl = document.getElementById("login-error");
+    errorEl.textContent = "";
 
     const button = document.querySelector(".login-button");
     button.textContent = "Signing in...";
     button.disabled = true;
 
     try {
-        const response = await fetch("http://localhost:3000/api/admin/login", {
+        const response = await fetch("/api/admin/login", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
@@ -189,17 +193,15 @@ document.getElementById("admin-login-form").addEventListener("submit", async fun
 
         const result = await response.json();
 
-     if (result.success) {
-    sessionStorage.setItem("adminToken", result.token);
-    window.location.href = "dashboard.html";
-} else {
-    alert(result.message || "Invalid email or password.");
-}
-
-
+        if (result.success) {
+            sessionStorage.setItem("adminToken", result.token);
+            window.location.href = "dashboard.html";
+        } else {
+            errorEl.textContent = result.message || "Invalid email or password.";
+        }
     } catch (error) {
         console.error("Admin login error:", error);
-        alert("Unable to connect to the server.");
+        errorEl.textContent = "Unable to connect to the server.";
     }
 
     button.textContent = "Sign In";

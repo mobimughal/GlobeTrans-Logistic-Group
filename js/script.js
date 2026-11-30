@@ -92,15 +92,361 @@ document.querySelectorAll('a[href="#tracking"]').forEach(link => {
 // CLIENT PORTAL
 // ================================
 
-document.querySelector('.portal-link')?.addEventListener('click', () => {
+let isClientAuthenticated = false;
+let clientSessionPromise = null;
+
+function setPortalView(isAuthenticated) {
+    const authView = document.getElementById('portal-auth-view');
+    const dashView = document.getElementById('portal-dashboard-view');
+    const card = document.getElementById('portal-modal-card');
+
+    if (isAuthenticated) {
+        if (authView) authView.style.display = 'none';
+        if (dashView) dashView.style.display = 'block';
+        card?.classList.add('modal-card-wide');
+    } else {
+        if (authView) authView.style.display = 'block';
+        if (dashView) dashView.style.display = 'none';
+        card?.classList.remove('modal-card-wide');
+    }
+}
+
+async function restoreClientPortalSession() {
+    try {
+        const res = await fetch('/api/client/session', {
+            credentials: 'include',
+            cache: 'no-store'
+        });
+        if (!res.ok) {
+            isClientAuthenticated = false;
+            return false;
+        }
+        const data = await res.json();
+        isClientAuthenticated = Boolean(data.success && data.authenticated);
+        return isClientAuthenticated;
+    } catch {
+        isClientAuthenticated = false;
+        return false;
+    }
+}
+
+clientSessionPromise = restoreClientPortalSession();
+
+let lastTrackedNumber = null;
+
+function formatPortalEta(estimatedDelivery) {
+    if (estimatedDelivery && !isNaN(Date.parse(estimatedDelivery))) {
+        return new Date(new Date(estimatedDelivery).toISOString().slice(0, 10) + 'T00:00:00')
+            .toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+    return 'Pending schedule';
+}
+
+function renderPortalTrackingResult(shipment) {
+    const box = document.getElementById('portal-track-result');
+    if (!box) return;
+
+    if (!shipment) {
+        box.innerHTML = '';
+        box.style.display = 'none';
+        lastTrackedNumber = null;
+        return;
+    }
+
+    lastTrackedNumber = shipment.trackingNumber || null;
+    box.innerHTML = '';
+    box.style.display = 'block';
+
+    const head = document.createElement('div');
+    head.className = 'portal-track-result-head';
+
+    const label = document.createElement('span');
+    label.className = 'portal-track-result-label';
+    label.textContent = 'Tracking Result';
+
+    const clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.className = 'portal-remove-btn';
+    clearBtn.textContent = 'Clear';
+    clearBtn.addEventListener('click', () => renderPortalTrackingResult(null));
+
+    head.appendChild(label);
+    head.appendChild(clearBtn);
+
+    const top = document.createElement('div');
+    top.className = 'portal-item-top';
+
+    const title = document.createElement('span');
+    title.className = 'portal-item-title';
+    title.textContent = `${shipment.trackingNumber} (${shipment.origin} → ${shipment.destination})`;
+
+    const status = document.createElement('span');
+    status.className = 'portal-item-status';
+    status.textContent = shipment.status || 'Pending';
+
+    top.appendChild(title);
+    top.appendChild(status);
+
+    const sub = document.createElement('div');
+    sub.className = 'portal-item-sub';
+    sub.textContent = `Sender: ${shipment.senderName} · Receiver: ${shipment.receiverName} · ETA: ${formatPortalEta(shipment.estimatedDelivery)}`;
+
+    box.appendChild(head);
+    box.appendChild(top);
+    box.appendChild(sub);
+}
+
+async function loadClientPortalDashboard() {
+    const quotesList = document.getElementById('portal-quotes-list');
+    if (quotesList) quotesList.innerHTML = '<p class="portal-empty">Loading quote requests...</p>';
+
+    try {
+        const res = await fetch('/api/client/dashboard', {
+            credentials: 'include',
+            cache: 'no-store'
+        });
+
+        if (res.status === 401 || res.status === 403) {
+            isClientAuthenticated = false;
+            setPortalView(false);
+            return;
+        }
+
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            if (quotesList) quotesList.innerHTML = '<p class="portal-empty">Unable to load quote requests.</p>';
+            return;
+        }
+
+        isClientAuthenticated = true;
+        const client = data.client || {};
+        const nameEl = document.getElementById('portal-client-name');
+        const emailEl = document.getElementById('portal-client-email');
+        if (nameEl) nameEl.textContent = client.name ? `Welcome, ${client.name}` : 'Client Portal';
+        if (emailEl) {
+            emailEl.textContent = client.company
+                ? `${client.company} · ${client.email}`
+                : (client.email || '');
+        }
+
+        // Render Quote Requests safely via textContent
+        if (quotesList) {
+            quotesList.innerHTML = '';
+            const quotes = Array.isArray(data.quotes) ? data.quotes : [];
+            if (quotes.length === 0) {
+                const empty = document.createElement('p');
+                empty.className = 'portal-empty';
+                empty.textContent = 'No quote requests found for this email address yet.';
+                quotesList.appendChild(empty);
+            } else {
+                quotes.forEach(q => {
+                    const card = document.createElement('div');
+                    card.className = 'portal-item';
+
+                    const top = document.createElement('div');
+                    top.className = 'portal-item-top';
+
+                    const title = document.createElement('span');
+                    title.className = 'portal-item-title';
+                    title.textContent = q.service || 'Logistics Quote';
+
+                    const status = document.createElement('span');
+                    status.className = 'portal-item-status';
+                    status.textContent = q.status || 'New';
+
+                    top.appendChild(title);
+                    top.appendChild(status);
+
+                    const sub = document.createElement('div');
+                    sub.className = 'portal-item-sub';
+                    const created = q.createdAt && !isNaN(Date.parse(q.createdAt))
+                        ? new Date(q.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+                        : '';
+                    sub.textContent = `${q.details || ''}${created ? ' · Submitted ' + created : ''}`;
+
+                    card.appendChild(top);
+                    card.appendChild(sub);
+                    quotesList.appendChild(card);
+                });
+            }
+        }
+    } catch (error) {
+        console.error('Portal dashboard error:', error);
+    }
+}
+
+document.querySelector('.portal-link')?.addEventListener('click', async () => {
+    if (clientSessionPromise) {
+        await clientSessionPromise;
+    }
+    if (!isClientAuthenticated) {
+        await restoreClientPortalSession();
+    }
+    setPortalView(isClientAuthenticated);
     showModal(portalModal);
+    if (isClientAuthenticated) {
+        await loadClientPortalDashboard();
+    }
 });
 
-document.querySelector('#portal-form')?.addEventListener('submit', event => {
-    event.preventDefault();
+document.querySelectorAll('[data-portal-tab]').forEach(tab => {
+    tab.addEventListener('click', () => {
+        document.querySelectorAll('[data-portal-tab]').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        const mode = tab.dataset.portalTab;
+        const loginForm = document.getElementById('portal-form');
+        const registerForm = document.getElementById('portal-register-form');
+        if (mode === 'register') {
+            if (loginForm) loginForm.style.display = 'none';
+            if (registerForm) registerForm.style.display = 'grid';
+        } else {
+            if (loginForm) loginForm.style.display = 'grid';
+            if (registerForm) registerForm.style.display = 'none';
+        }
+    });
+});
 
-    document.querySelector('.portal-result').textContent =
-        'Demo sign-in received. Connect a secure authentication service to access real client shipments.';
+document.querySelector('#portal-form')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.target;
+    const resultEl = document.querySelector('.portal-result');
+    const data = Object.fromEntries(new FormData(form).entries());
+
+    if (resultEl) {
+        resultEl.style.color = '#0f2a58';
+        resultEl.textContent = 'Signing in...';
+    }
+
+    try {
+        const res = await fetch('/api/client/login', {
+            method: 'POST',
+            credentials: 'include',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify(data)
+        });
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+            if (resultEl) {
+                resultEl.style.color = '#b91c1c';
+                resultEl.textContent = json.message || 'Invalid email or password.';
+            }
+            return;
+        }
+        isClientAuthenticated = true;
+        renderPortalTrackingResult(null);
+        form.reset();
+        if (resultEl) resultEl.textContent = '';
+        setPortalView(true);
+        await loadClientPortalDashboard();
+    } catch (error) {
+        if (resultEl) {
+            resultEl.style.color = '#b91c1c';
+            resultEl.textContent = 'Unable to connect to the server.';
+        }
+    }
+});
+
+document.querySelector('#portal-register-form')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.target;
+    const resultEl = document.querySelector('.portal-register-result');
+    const data = Object.fromEntries(new FormData(form).entries());
+
+    if (resultEl) {
+        resultEl.style.color = '#0f2a58';
+        resultEl.textContent = 'Creating account...';
+    }
+
+    try {
+        const res = await fetch('/api/client/register', {
+            method: 'POST',
+            credentials: 'include',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify(data)
+        });
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+            if (resultEl) {
+                resultEl.style.color = '#b91c1c';
+                resultEl.textContent = json.message || 'Unable to create account.';
+            }
+            return;
+        }
+        isClientAuthenticated = true;
+        renderPortalTrackingResult(null);
+        form.reset();
+        if (resultEl) resultEl.textContent = '';
+        setPortalView(true);
+        await loadClientPortalDashboard();
+    } catch (error) {
+        if (resultEl) {
+            resultEl.style.color = '#b91c1c';
+            resultEl.textContent = 'Unable to connect to the server.';
+        }
+    }
+});
+
+document.getElementById('portal-track-form')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const input = document.getElementById('portal-track-input');
+    const msgEl = document.getElementById('portal-track-msg');
+    const trackingNumber = (input?.value || '').trim();
+    if (!trackingNumber || !isClientAuthenticated) return;
+
+    if (msgEl) {
+        msgEl.style.color = '#0f2a58';
+        msgEl.textContent = 'Searching shipment...';
+    }
+
+    try {
+        const res = await fetch(`/api/client/track/${encodeURIComponent(trackingNumber)}`, {
+            credentials: 'include',
+            cache: 'no-store'
+        });
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+            renderPortalTrackingResult(null);
+            if (msgEl) {
+                msgEl.style.color = '#b91c1c';
+                msgEl.textContent = json.message || 'Shipment not found.';
+            }
+            return;
+        }
+        if (input) input.value = '';
+        if (msgEl) {
+            msgEl.style.color = '#08794c';
+            msgEl.textContent = `Showing result for ${json.shipment.trackingNumber}.`;
+        }
+        renderPortalTrackingResult(json.shipment);
+    } catch (error) {
+        if (msgEl) {
+            msgEl.style.color = '#b91c1c';
+            msgEl.textContent = 'Unable to connect to the server.';
+        }
+    }
+});
+
+document.getElementById('portal-signout-btn')?.addEventListener('click', async () => {
+    try {
+        await fetch('/api/client/logout', {
+            method: 'POST',
+            credentials: 'include',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        });
+    } catch {
+        // clear client state regardless
+    }
+    isClientAuthenticated = false;
+    renderPortalTrackingResult(null);
+    setPortalView(false);
 });
 
 
@@ -358,11 +704,22 @@ document.querySelector('#quote-form')?.addEventListener('submit', async event =>
     event.preventDefault();
 
     const form = event.target;
+    const errorEl = document.getElementById('quote-error');
+    if (errorEl) errorEl.textContent = '';
+
     const formData = new FormData(form);
     const data = Object.fromEntries(formData.entries());
 
+    if (!String(data.details || '').trim()) {
+        if (errorEl) {
+            errorEl.textContent = 'Please enter your shipment details (origin, destination, cargo).';
+        }
+        form.querySelector('textarea[name="details"]')?.focus();
+        return;
+    }
+
     try {
-        const response = await fetch('http://localhost:3000/api/quote', {
+        const response = await fetch('/api/quote', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
@@ -372,17 +729,20 @@ document.querySelector('#quote-form')?.addEventListener('submit', async event =>
 
         const result = await response.json();
 
-        if (result.success ) {
+        if (response.ok && result.success) {
             showQuoteSuccess();
             form.reset();
             hideModal(quoteModal);
         } else {
-            alert('Could not send your request. Please try again.');
+            if (errorEl) {
+                errorEl.textContent = result.message || 'Could not send your request. Please try again.';
+            }
         }
     } catch (error) {
         console.error('Quote request error:', error);
-            alert('Error: ' + error.message);
-
+        if (errorEl) {
+            errorEl.textContent = 'Unable to send your request. Please check your connection.';
+        }
     }
 });
 
@@ -474,7 +834,8 @@ document.querySelector('#tracking-form')?.addEventListener('submit', async event
 
     try {
         const response = await fetch(
-            `http://localhost:3000/api/track/${encodeURIComponent(trackingCode)}`
+            `/api/track/${encodeURIComponent(trackingCode)}`,
+            { cache: 'no-store' }
         );
 
         const result = await response.json();
@@ -520,30 +881,23 @@ document.querySelector('#tracking-form')?.addEventListener('submit', async event
         const destinationText = document.createElement('p');
         destinationText.textContent =
             `Destination: ${shipment.destination || 'Not available'}`;
-            const deliveryDate = shipment.estimatedDelivery
-    ? new Date(shipment.estimatedDelivery).toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric'
-    })
-    : 'Not available';
 
         // Estimated delivery
-const deliveryText = document.createElement('p');
+        const deliveryText = document.createElement('p');
 
-if (shipment.estimatedDelivery) {
-    const dateOnly = shipment.estimatedDelivery.substring(0, 10);
+        if (shipment.estimatedDelivery && !isNaN(Date.parse(shipment.estimatedDelivery))) {
+            const dateOnly = new Date(shipment.estimatedDelivery).toISOString().substring(0, 10);
 
-    const formattedDate = new Date(dateOnly + 'T00:00:00').toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric'
-    });
+            const formattedDate = new Date(dateOnly + 'T00:00:00').toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
 
-    deliveryText.textContent = `Estimated Delivery: ${formattedDate}`;
-} else {
-    deliveryText.textContent = 'Estimated Delivery: Not available';
-}
+            deliveryText.textContent = `Estimated Delivery: ${formattedDate}`;
+        } else {
+            deliveryText.textContent = 'Estimated Delivery: Not available';
+        }
         // Add information to result box
         resultBox.appendChild(trackingTitle);
         resultBox.appendChild(trackingNumberText);

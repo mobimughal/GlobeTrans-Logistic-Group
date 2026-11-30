@@ -35,7 +35,13 @@ const quoteSchema = new mongoose.Schema({
         required: true
     },
     details: {
-        type: String
+        type: String,
+        required: true
+    },
+    status: {
+        type: String,
+        enum: ["New", "Contacted", "Converted", "Archived"],
+        default: "New"
     },
     createdAt: {
         type: Date,
@@ -105,6 +111,7 @@ app.post("/api/admin/login", async (req, res) => {
         const adminEmail = process.env.ADMIN_EMAIL;
 
         if (
+            !adminEmail ||
             email.trim().toLowerCase() !==
             adminEmail.trim().toLowerCase()
         ) {
@@ -155,16 +162,26 @@ app.post("/api/quote", async (req, res) => {
     try {
         const { name, email, service, details } = req.body;
 
+        if (
+            typeof name !== "string" || !name.trim() ||
+            typeof email !== "string" || !email.trim() ||
+            typeof service !== "string" || !service.trim() ||
+            typeof details !== "string" || !details.trim()
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Name, email, service, and shipment details are all required."
+            });
+        }
+
         const newQuote = new Quote({
-            name,
-            email,
-            service,
-            details
+            name: name.trim(),
+            email: email.trim().toLowerCase(),
+            service: service.trim(),
+            details: details.trim()
         });
 
         await newQuote.save();
-
-        console.log("Quote saved to MongoDB:", newQuote);
 
         res.json({
             success: true,
@@ -301,26 +318,27 @@ app.get("/api/admin/shipments", verifyAdminToken, async (req, res) => {
         });
     }
 });
-// Update an existing shipment's status (place this before app.listen)
+// Update an existing shipment's status
 app.patch("/api/admin/shipments/:trackingNumber/status", verifyAdminToken, async (req, res) => {
     try {
-        console.log("STATUS ROUTE HIT");
+        const trackingNumber = String(req.params.trackingNumber || "").trim();
         const allowedStatuses = ["Pending", "Processing", "In Transit", "Delivered"];
-        const { status } = req.body;
+        const rawStatus = String(req.body.status || "").trim();
+        const status = allowedStatuses.find((s) => s.toLowerCase() === rawStatus.toLowerCase());
 
-        if (!allowedStatuses.includes(status)) {
+        if (!status) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid shipment status."
             });
         }
 
+        const escaped = trackingNumber.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         const shipment = await Shipment.findOneAndUpdate(
-            { trackingNumber: req.params.trackingNumber },
-            { status },
-            { new: true, runValidators: true }
+            { trackingNumber: { $regex: new RegExp("^" + escaped + "$", "i") } },
+            { $set: { status } },
+            { returnDocument: "after", runValidators: true }
         );
-        console.log("Updated shipment status:", shipment.status);
 
         if (!shipment) {
             return res.status(404).json({
@@ -342,11 +360,13 @@ app.patch("/api/admin/shipments/:trackingNumber/status", verifyAdminToken, async
         });
     }
 });
+
 // ================================
 // PUBLIC SHIPMENT TRACKING ROUTE
 // ================================
 
 app.get('/api/track/:trackingNumber', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
     try {
         const trackingNumber = String(
             req.params.trackingNumber || ''
@@ -359,8 +379,9 @@ app.get('/api/track/:trackingNumber', async (req, res) => {
             });
         }
 
+        const escaped = trackingNumber.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const shipment = await Shipment.findOne({
-            trackingNumber: trackingNumber
+            trackingNumber: { $regex: new RegExp('^' + escaped + '$', 'i') }
        }).select('trackingNumber status createdAt origin destination estimatedDelivery');
 
         if (!shipment) {
@@ -391,9 +412,11 @@ app.get('/api/track/:trackingNumber', async (req, res) => {
         });
     }
 });
+
 // Update shipment estimated delivery date
 app.patch("/api/admin/shipments/:trackingNumber/delivery", verifyAdminToken, async (req, res) => {
     try {
+        const trackingNumber = String(req.params.trackingNumber || "").trim();
         const { estimatedDelivery } = req.body;
 
         if (!estimatedDelivery) {
@@ -403,9 +426,18 @@ app.patch("/api/admin/shipments/:trackingNumber/delivery", verifyAdminToken, asy
             });
         }
 
+        const parsedDate = new Date(estimatedDelivery);
+        if (isNaN(parsedDate.getTime())) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid estimated delivery date."
+            });
+        }
+
+        const escaped = trackingNumber.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         const shipment = await Shipment.findOneAndUpdate(
-            { trackingNumber: req.params.trackingNumber },
-            { estimatedDelivery },
+            { trackingNumber: { $regex: new RegExp("^" + escaped + "$", "i") } },
+            { $set: { estimatedDelivery: parsedDate } },
             { returnDocument: "after", runValidators: true }
         );
 
