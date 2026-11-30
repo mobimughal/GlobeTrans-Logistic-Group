@@ -1,0 +1,27 @@
+GlobeTrans Website Photo Sources
+
+These are real stock photographs served from Unsplash at responsive high-resolution sizes.
+The website requires an internet connection to load them.
+
+Sea freight / hero / CTA:
+https://unsplash.com/photos/cargo-ships-loaded-with-containers-at-a-port-muJdIPgCEIo
+Photographer: Wolfgang Weiser
+
+Air freight:
+https://unsplash.com/photos/cargo-airplane-parked-at-airport-hangar-WiBWPle3HGg
+Photographer: Zoshua Colah
+
+Road transport:
+https://unsplash.com/photos/two-white-trucks-driving-on-a-highway-neCb34TcLEg
+Photographer: Nishat Samadzai
+
+Warehousing:
+https://unsplash.com/photos/a-warehouse-is-filled-with-shelves-and-boxes-M7G_m5XJ-go
+Photographer: Russ Murray
+
+Supply chain / About section:
+https://unsplash.com/photos/a-man-standing-on-a-ladder-in-a-warehouse-cNyDTmtBQbc
+Photographer: Kseniia Ilinykh
+
+Photographs are marked free to use under the Unsplash License on their respective source pages.
+Review the current license/source page before commercial use.

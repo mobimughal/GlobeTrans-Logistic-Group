@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="100" viewBox="0 0 420 100">
+  <!-- Truck icon -->
+  <g transform="translate(5 12)">
+    <!-- Truck body -->
+    <rect x="8" y="18" width="49" height="37" rx="5" fill="#003b3d"/>
+
+    <!-- Truck cabin -->
+    <path d="M57 29 H76 L91 45 V55 H57 Z" fill="#7edb35"/>
+
+    <!-- Cabin window -->
+    <path d="M63 34 H73 L83 45 H63 Z" fill="#eaf8f1"/>
+
+    <!-- Cargo details -->
+    <path d="M18 28 H47 M18 37 H47 M18 46 H47"
+          stroke="#7edb35" stroke-width="3" stroke-linecap="round"/>
+
+    <!-- Road -->
+    <path d="M4 61 H92" stroke="#003b3d" stroke-width="4" stroke-linecap="round"/>
+
+    <!-- Wheels -->
+    <circle cx="27" cy="58" r="10" fill="#10264c"/>
+    <circle cx="27" cy="58" r="4" fill="#ffffff"/>
+
+    <circle cx="72" cy="58" r="10" fill="#10264c"/>
+    <circle cx="72" cy="58" r="4" fill="#ffffff"/>
+  </g>
+
+  <!-- Brand name -->
+  <text x="110" y="52"
+        font-family="Arial, Helvetica, sans-serif"
+        font-size="35"
+        font-weight="800"
+        letter-spacing="-1"
+        fill="#0f2a58">GlobeTrans</text>
+
+  <!-- Tagline -->
+  <text x="112" y="73"
+        font-family="Arial, Helvetica, sans-serif"
+        font-size="11"
+        font-weight="700"
+        letter-spacing="3"
+        fill="#003b3d">LOGISTICS GROUP</text>
+</svg>
